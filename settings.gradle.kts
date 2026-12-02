@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "gps360Version2.0"
+rootProject.name = "Examen"
 include(":app")
  
