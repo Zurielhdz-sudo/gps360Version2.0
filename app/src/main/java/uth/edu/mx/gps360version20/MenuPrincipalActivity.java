@@ -55,11 +55,32 @@ public class MenuPrincipalActivity extends AppCompatActivity {
                 "Lista de Trayectos"
         };
 
-        ArrayAdapter<String> adaptador = new ArrayAdapter<>(
+        ArrayAdapter<String> adaptador = new ArrayAdapter<String>(
                 this,
                 android.R.layout.simple_list_item_1,
+                android.R.id.text1,
                 elementos
-        );
+        ) {
+            @Override
+            public View getView(int position, View convertView,
+                                android.view.ViewGroup parent) {
+
+                View vista = super.getView(position, convertView, parent);
+
+                vista.setBackgroundResource(R.drawable.bg_opcion_menu);
+
+                vista.setPadding(25, 20, 25, 20);
+
+                android.widget.TextView texto =
+                        vista.findViewById(android.R.id.text1);
+
+                texto.setTextColor(android.graphics.Color.parseColor("#102B50"));
+                texto.setTextSize(16);
+                texto.setTypeface(null, android.graphics.Typeface.BOLD);
+
+                return vista;
+            }
+        };
 
         listaDeTrayecto.setAdapter(adaptador);
 
