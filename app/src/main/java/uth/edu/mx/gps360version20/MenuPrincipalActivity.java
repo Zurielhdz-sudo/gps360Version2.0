@@ -1,3 +1,4 @@
+
 package uth.edu.mx.gps360version20;
 
 import android.content.Intent;
@@ -6,7 +7,7 @@ import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.ListView;
-import android.widget.Toast;
+import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -52,7 +53,8 @@ public class MenuPrincipalActivity extends AppCompatActivity {
 
         elementos = new String[]{
                 "Capturar Trayectos",
-                "Lista de Trayectos"
+                "Lista de Trayectos",
+                "Gestión"
         };
 
         ArrayAdapter<String> adaptador = new ArrayAdapter<String>(
@@ -68,13 +70,14 @@ public class MenuPrincipalActivity extends AppCompatActivity {
                 View vista = super.getView(position, convertView, parent);
 
                 vista.setBackgroundResource(R.drawable.bg_opcion_menu);
-
                 vista.setPadding(25, 20, 25, 20);
 
-                android.widget.TextView texto =
-                        vista.findViewById(android.R.id.text1);
+                TextView texto = vista.findViewById(android.R.id.text1);
 
-                texto.setTextColor(android.graphics.Color.parseColor("#102B50"));
+                texto.setTextColor(
+                        android.graphics.Color.parseColor("#102B50")
+                );
+
                 texto.setTextSize(16);
                 texto.setTypeface(null, android.graphics.Typeface.BOLD);
 
@@ -103,8 +106,6 @@ public class MenuPrincipalActivity extends AppCompatActivity {
                                         MenuPrincipalActivity.this,
                                         TrayectoActivity.class
                                 );
-
-                                ii.putExtra("usuario", usuario);
                                 break;
 
                             case 1:
@@ -112,12 +113,18 @@ public class MenuPrincipalActivity extends AppCompatActivity {
                                         MenuPrincipalActivity.this,
                                         ListaTrayectosActivity.class
                                 );
+                                break;
 
-                                ii.putExtra("usuario", usuario);
+                            case 2:
+                                ii = new Intent(
+                                        MenuPrincipalActivity.this,
+                                        GestionActivity.class
+                                );
                                 break;
                         }
 
                         if (ii != null) {
+                            ii.putExtra("usuario", usuario);
                             startActivity(ii);
                         }
                     }
