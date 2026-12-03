@@ -1,39 +1,120 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.cardview.widget.CardView
+<com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cardTrayecto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="8dp"
-    app:cardCornerRadius="12dp"
-    app:cardElevation="4dp"
-    app:cardUseCompatPadding="true">
+    android:layout_marginBottom="10dp"
+    android:clickable="true"
+    android:focusable="true"
+    app:cardBackgroundColor="#FFFFFF"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="1dp"
+    app:strokeColor="#E2E8F0"
+    app:strokeWidth="1dp">
 
-    <LinearLayout
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp"
-        android:background="#FFFFFF">
+        android:paddingStart="14dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="14dp">
 
+        <!-- Indicador azul GPS 360 -->
+        <View
+            android:id="@+id/vIndicador"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:background="#1267AC"
+            app:layout_constraintTop_toTopOf="@id/tvFechaHora"
+            app:layout_constraintBottom_toBottomOf="@id/tvFechaHora"
+            app:layout_constraintStart_toStartOf="parent" />
+
+        <!-- Fecha y hora -->
         <TextView
-            android:id="@+id/tvNombre"
-            android:layout_width="match_parent"
+            android:id="@+id/tvFechaHora"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="Nombre del trayecto"
-            android:textColor="#172B4D"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="10dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#0F172A"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintStart_toEndOf="@id/vIndicador"
+            app:layout_constraintEnd_toStartOf="@id/tvDistancia"
+            tools:text="Fecha · Hora inicio - Hora Fin" />
 
-        <TextView
-            android:id="@+id/tvDetalle"
-            android:layout_width="match_parent"
+        <!-- Tipo de transporte -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardTransporte"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Fecha de creación | Puntos registrados"
-            android:textColor="#757575"
-            android:textSize="14sp" />
+            app:cardBackgroundColor="#EBF4FC"
+            app:cardCornerRadius="8dp"
+            app:cardElevation="0dp"
+            app:strokeColor="#BFDBFE"
+            app:strokeWidth="1dp"
+            app:layout_constraintTop_toBottomOf="@id/tvFechaHora"
+            app:layout_constraintStart_toStartOf="@id/tvFechaHora">
 
-    </LinearLayout>
+            <TextView
+                android:id="@+id/tvTipoTransporte"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:textColor="#1267AC"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                tools:text="Tipo de vehículo" />
+        </com.google.android.material.card.MaterialCardView>
 
-</androidx.cardview.widget.CardView>
+        <!-- Distancia recorrida -->
+        <TextView
+            android:id="@+id/tvDistancia"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:textColor="#0F172A"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/ivChevron"
+            tools:text="Distancia" />
+
+        <!-- Duración -->
+        <TextView
+            android:id="@+id/tvDuracion"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginEnd="8dp"
+            android:textColor="#64748B"
+            android:textSize="13sp"
+            app:layout_constraintTop_toBottomOf="@id/tvDistancia"
+            app:layout_constraintEnd_toStartOf="@id/ivChevron"
+            tools:text="Tiempo de captura" />
+
+        <!-- Indicador para consultar detalles -->
+        <ImageView
+            android:id="@+id/ivChevron"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:contentDescription="Consultar detalles del trayecto"
+            android:src="@android:drawable/ic_media_play"
+            app:tint="#94A3B8"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</com.google.android.material.card.MaterialCardView>
