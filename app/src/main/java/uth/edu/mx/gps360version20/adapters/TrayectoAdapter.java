@@ -71,8 +71,8 @@ public class TrayectoAdapter extends RecyclerView.Adapter<TrayectoAdapter.Trayec
 
         String fecha = "Fecha no disponible";
 
-        if (t.getFecha_creacion() != null
-                && !t.getFecha_creacion().isEmpty()) {
+        if (t.getCreado_en() != null
+                && !t.getCreado_en().isEmpty()) {
 
             try {
                 SimpleDateFormat entrada =
@@ -88,14 +88,14 @@ public class TrayectoAdapter extends RecyclerView.Adapter<TrayectoAdapter.Trayec
                         );
 
                 Date fechaConvertida =
-                        entrada.parse(t.getFecha_creacion());
+                        entrada.parse(t.getCreado_en());
 
                 if (fechaConvertida != null) {
                     fecha = salida.format(fechaConvertida);
                 }
 
             } catch (ParseException e) {
-                fecha = t.getFecha_creacion();
+                fecha = t.getCreado_en();
             }
         }
 
