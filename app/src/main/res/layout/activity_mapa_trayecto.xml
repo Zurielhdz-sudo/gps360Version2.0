@@ -5,48 +5,76 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#FFFFFF">
+    android:background="#F1F5F9"
+    android:padding="12dp">
 
-    <TextView
-        android:id="@+id/tvTitulo"
+    <!-- Encabezado -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Nombre del trayecto"
-        android:textSize="22sp"
-        android:textStyle="bold"
-        android:textColor="#212121"
-        android:paddingStart="16dp"
-        android:paddingTop="16dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="8dp" />
+        android:orientation="vertical"
+        android:background="@drawable/bg_mapa_tarjeta"
+        android:padding="16dp"
+        android:layout_marginBottom="10dp">
 
-    <TextView
-        android:id="@+id/tvResummen"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Cargando coordenadas..."
-        android:textSize="14sp"
-        android:textColor="#757575"
-        android:padding="16dp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="GPS 360  •  HISTORIAL"
+            android:textColor="#2563EB"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.08" />
 
-    <org.osmdroid.views.MapView
-        android:id="@+id/mapa"
+        <TextView
+            android:id="@+id/tvTitulo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Nombre del trayecto"
+            android:textSize="21sp"
+            android:textStyle="bold"
+            android:textColor="#172B4D"
+            android:paddingTop="7dp"
+            android:paddingBottom="5dp" />
+
+        <TextView
+            android:id="@+id/tvResummen"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Consultando recorrido..."
+            android:textSize="13sp"
+            android:textColor="#64748B"
+            android:lineSpacingExtra="3dp" />
+
+    </LinearLayout>
+
+    <!-- Mapa -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:background="@drawable/bg_mapa_tarjeta"
+        android:clipToOutline="true">
 
+        <org.osmdroid.views.MapView
+            android:id="@+id/mapa"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+    </FrameLayout>
+
+    <!-- Botón eliminar -->
     <Button
         android:id="@+id/btnEliminarTrayecto"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_margin="16dp"
+        android:layout_height="54dp"
+        android:layout_marginTop="10dp"
         android:text="Eliminar trayecto"
         android:textColor="#FFFFFF"
         android:textStyle="bold"
-        android:textSize="16sp"
-        android:backgroundTint="#D32F2F"
-        android:padding="12dp" />
+        android:textSize="15sp"
+        android:textAllCaps="false"
+        android:background="@drawable/bg_boton_eliminar"
+        android:elevation="3dp" />
 
 </LinearLayout>
-
-

@@ -27,92 +27,109 @@ public class TrayectoAdapter extends RecyclerView.Adapter<TrayectoAdapter.Trayec
     private final List<Trayecto> trayectos;
     private final OnTrayectoClickListener listener;
 
-    public TrayectoAdapter(
-            List<Trayecto> trayectos,
-            OnTrayectoClickListener listener) {
-
+    public TrayectoAdapter(List<Trayecto> trayectos,
+                           OnTrayectoClickListener listener) {
         this.trayectos = trayectos;
         this.listener = listener;
     }
 
-    static class TrayectoViewHolder extends RecyclerView.ViewHolder {
+    public static class TrayectoViewHolder extends RecyclerView.ViewHolder {
 
-        TextView tvNombre;
-        TextView tvDetalle;
+        TextView tvFechaHora;
+        TextView tvTipoTransporte;
+        TextView tvDistancia;
+        TextView tvDuracion;
 
-        TrayectoViewHolder(@NonNull View itemView) {
+        public TrayectoViewHolder(@NonNull View itemView) {
             super(itemView);
 
-            tvNombre = itemView.findViewById(R.id.tvNombre);
-            tvDetalle = itemView.findViewById(R.id.tvDetalle);
+            tvFechaHora = itemView.findViewById(R.id.tvFechaHora);
+            tvTipoTransporte = itemView.findViewById(R.id.tvTipoTransporte);
+            tvDistancia = itemView.findViewById(R.id.tvDistancia);
+            tvDuracion = itemView.findViewById(R.id.tvDuracion);
         }
     }
 
     @NonNull
     @Override
     public TrayectoViewHolder onCreateViewHolder(
-            @NonNull ViewGroup parent,
-            int viewType) {
+            @NonNull ViewGroup parent, int viewType) {
 
-        View vista = LayoutInflater.from(parent.getContext())
+        View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_trayecto, parent, false);
 
-        return new TrayectoViewHolder(vista);
+        return new TrayectoViewHolder(view);
     }
 
     @Override
     public void onBindViewHolder(
-            @NonNull TrayectoViewHolder holder,
-            int position) {
+            @NonNull TrayectoViewHolder holder, int position) {
 
-        Trayecto t = trayectos.get(position);
+        Trayecto trayecto = trayectos.get(position);
 
-        holder.tvNombre.setText(t.getNombre());
-
-        String fecha = "Fecha no disponible";
-
-        if (t.getCreado_en() != null
-                && !t.getCreado_en().isEmpty()) {
-
-            try {
-                SimpleDateFormat entrada =
-                        new SimpleDateFormat(
-                                "yyyy-MM-dd HH:mm:ss",
-                                Locale.getDefault()
-                        );
-
-                SimpleDateFormat salida =
-                        new SimpleDateFormat(
-                                "dd/MM/yyyy HH:mm",
-                                Locale.getDefault()
-                        );
-
-                Date fechaConvertida =
-                        entrada.parse(t.getCreado_en());
-
-                if (fechaConvertida != null) {
-                    fecha = salida.format(fechaConvertida);
-                }
-
-            } catch (ParseException e) {
-                fecha = t.getCreado_en();
-            }
-        }
-
-        holder.tvDetalle.setText(
-                "Fecha de captura: " + fecha +
-                        "\nPuntos registrados: " + t.getPuntos()
+        holder.tvFechaHora.setText(
+                formatearFecha(trayecto.getCreado_en())
         );
+
+        holder.tvTipoTransporte.setText("Trayecto GPS");
+
+        holder.tvDistancia.setText(
+                String.format(
+                        Locale.getDefault(),
+                        "%.2f km",
+                        trayecto.getDistancia_km()
+                )
+        );
+
+        String duracion = trayecto.getDuracion();
+
+        if (duracion == null || duracion.trim().isEmpty()) {
+            holder.tvDuracion.setText("Duración no disponible");
+        } else {
+            holder.tvDuracion.setText(duracion);
+        }
 
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) {
-                listener.onTrayecto(t);
+                listener.onTrayecto(trayecto);
             }
         });
     }
 
+    private String formatearFecha(String fechaOriginal) {
+
+        if (fechaOriginal == null || fechaOriginal.trim().isEmpty()) {
+            return "Fecha no disponible";
+        }
+
+        SimpleDateFormat formatoOriginal =
+                new SimpleDateFormat(
+                        "yyyy-MM-dd HH:mm:ss",
+                        Locale.getDefault()
+                );
+
+        SimpleDateFormat formatoFinal =
+                new SimpleDateFormat(
+                        "dd/MM/yyyy · HH:mm",
+                        Locale.getDefault()
+                );
+
+        try {
+            Date fecha = formatoOriginal.parse(fechaOriginal);
+
+            if (fecha != null) {
+                return formatoFinal.format(fecha);
+            }
+
+        } catch (ParseException e) {
+            return fechaOriginal;
+        }
+
+        return fechaOriginal;
+    }
+
     @Override
     public int getItemCount() {
-        return trayectos != null ? trayectos.size() : 0;
+        return trayectos == null ? 0 : trayectos.size();
     }
 }

@@ -10,6 +10,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import org.osmdroid.config.Configuration;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
@@ -57,8 +58,11 @@ public class MapaTrayectoActivity extends AppCompatActivity {
         mapa = findViewById(R.id.mapa);
         btnEliminarTrayecto = findViewById(R.id.btnEliminarTrayecto);
 
+        // Configuración visual del mapa
         mapa.setTileSource(TileSourceFactory.MAPNIK);
         mapa.setMultiTouchControls(true);
+        mapa.setBuiltInZoomControls(true);
+        mapa.setTilesScaledToDpi(true);
         mapa.getController().setZoom(15.0);
 
         usuario = getIntent().getStringExtra("usuario");
@@ -131,7 +135,7 @@ public class MapaTrayectoActivity extends AppCompatActivity {
                 });
     }
 
-    // Dibujar el recorrido en el mapa
+    // Dibujar visualmente el recorrido
     private void dibujarTrayecto(List<Coordenadas> coordenadas) {
 
         if (coordenadas == null || coordenadas.isEmpty()) {
@@ -158,20 +162,33 @@ public class MapaTrayectoActivity extends AppCompatActivity {
         GeoPoint inicio = puntos.get(0);
         GeoPoint fin = puntos.get(puntos.size() - 1);
 
-        // Dibujar línea del recorrido
-        Polyline caminito = new Polyline(mapa);
+        // Limpiar elementos anteriores
+        mapa.getOverlays().clear();
 
-        caminito.setPoints(puntos);
+        // Borde blanco de la ruta
+        Polyline bordeRuta = new Polyline(mapa);
 
-        caminito.getOutlinePaint().setColor(
-                Color.parseColor("#273766")
+        bordeRuta.setPoints(puntos);
+
+        bordeRuta.getOutlinePaint().setColor(Color.WHITE);
+        bordeRuta.getOutlinePaint().setStrokeWidth(17f);
+
+        mapa.getOverlays().add(bordeRuta);
+
+        // Línea principal azul
+        Polyline ruta = new Polyline(mapa);
+
+        ruta.setPoints(puntos);
+
+        ruta.getOutlinePaint().setColor(
+                Color.parseColor("#2563EB")
         );
 
-        caminito.getOutlinePaint().setStrokeWidth(10f);
+        ruta.getOutlinePaint().setStrokeWidth(10f);
 
-        mapa.getOverlays().add(caminito);
+        mapa.getOverlays().add(ruta);
 
-        // Marcador de inicio
+        // Marcador verde de inicio
         Marker marcadorInicio = new Marker(mapa);
 
         marcadorInicio.setPosition(inicio);
@@ -181,25 +198,41 @@ public class MapaTrayectoActivity extends AppCompatActivity {
                 Marker.ANCHOR_BOTTOM
         );
 
+        marcadorInicio.setIcon(
+                ContextCompat.getDrawable(
+                        this,
+                        R.drawable.ic_inicio_mapa
+                )
+        );
+
         marcadorInicio.setTitle("Inicio del trayecto");
-        marcadorInicio.setSnippet("Primera coordenada");
+        marcadorInicio.setSnippet("Primera coordenada registrada");
 
         mapa.getOverlays().add(marcadorInicio);
 
-        // Marcador de final
-        Marker marcadorFinal = new Marker(mapa);
+        // Automóvil azul en el último punto registrado
+        Marker marcadorAuto = new Marker(mapa);
 
-        marcadorFinal.setPosition(fin);
+        marcadorAuto.setPosition(fin);
 
-        marcadorFinal.setAnchor(
+        marcadorAuto.setAnchor(
                 Marker.ANCHOR_CENTER,
-                Marker.ANCHOR_BOTTOM
+                Marker.ANCHOR_CENTER
         );
 
-        marcadorFinal.setTitle("Final del trayecto");
-        marcadorFinal.setSnippet("Última coordenada");
+        marcadorAuto.setIcon(
+                ContextCompat.getDrawable(
+                        this,
+                        R.drawable.ic_auto_mapa
+                )
+        );
 
-        mapa.getOverlays().add(marcadorFinal);
+        marcadorAuto.setTitle("Vehículo");
+        marcadorAuto.setSnippet(
+                "Última posición registrada del trayecto"
+        );
+
+        mapa.getOverlays().add(marcadorAuto);
 
         // Ajustar el mapa al recorrido completo
         if (puntos.size() > 1) {
@@ -231,8 +264,9 @@ public class MapaTrayectoActivity extends AppCompatActivity {
 
         mapa.invalidate();
 
+        // Resumen del trayecto
         tvResumen.setText(
-                "Total de coordenadas: " + puntos.size()
+                "Puntos registrados: " + puntos.size()
                         + "\nInicio: " + inicio.getLatitude()
                         + ", " + inicio.getLongitude()
                         + "\nFinal: " + fin.getLatitude()
@@ -240,7 +274,7 @@ public class MapaTrayectoActivity extends AppCompatActivity {
         );
     }
 
-    // Mostrar confirmación antes de eliminar
+    // Confirmar antes de eliminar
     private void confirmarEliminacion() {
 
         if (eliminando) {
@@ -358,5 +392,3 @@ public class MapaTrayectoActivity extends AppCompatActivity {
         }
     }
 }
-
-
