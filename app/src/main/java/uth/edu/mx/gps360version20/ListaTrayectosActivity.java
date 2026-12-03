@@ -1,4 +1,3 @@
-
 package uth.edu.mx.gps360version20;
 
 import android.content.Intent;
@@ -41,15 +40,9 @@ public class ListaTrayectosActivity extends AppCompatActivity {
         progress = findViewById(R.id.progress);
         tvMensaje = findViewById(R.id.tvMensaje);
 
-        rvTrayectos.setLayoutManager(
-                new LinearLayoutManager(this)
-        );
-
+        rvTrayectos.setLayoutManager(new LinearLayoutManager(this));
         rvTrayectos.addItemDecoration(
-                new DividerItemDecoration(
-                        this,
-                        DividerItemDecoration.VERTICAL
-                )
+                new DividerItemDecoration(this, DividerItemDecoration.VERTICAL)
         );
 
         rvTrayectos.setVisibility(View.GONE);
@@ -62,12 +55,18 @@ public class ListaTrayectosActivity extends AppCompatActivity {
         }
 
         usuario = usuario.trim();
-
         cargarTrayectos();
     }
 
-    private void cargarTrayectos() {
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (usuario != null && !usuario.isEmpty()) {
+            cargarTrayectos();
+        }
+    }
 
+    private void cargarTrayectos() {
         progress.setVisibility(View.VISIBLE);
         tvMensaje.setVisibility(View.GONE);
         rvTrayectos.setVisibility(View.GONE);
@@ -81,20 +80,13 @@ public class ListaTrayectosActivity extends AppCompatActivity {
                             @NonNull Call<TrayectoResponse> call,
                             @NonNull Response<TrayectoResponse> response
                     ) {
-
                         progress.setVisibility(View.GONE);
 
-                        if (response.isSuccessful()
-                                && response.body() != null) {
-
+                        if (response.isSuccessful() && response.body() != null) {
                             TrayectoResponse body = response.body();
-
                             List<Trayecto> lista = body.getTrayectos();
 
-                            if (body.isEncontrado()
-                                    && lista != null
-                                    && !lista.isEmpty()) {
-
+                            if (body.isEncontrado() && lista != null && !lista.isEmpty()) {
                                 rvTrayectos.setAdapter(
                                         new TrayectoAdapter(
                                                 lista,
@@ -104,18 +96,11 @@ public class ListaTrayectosActivity extends AppCompatActivity {
 
                                 rvTrayectos.setVisibility(View.VISIBLE);
                                 tvMensaje.setVisibility(View.GONE);
-
                             } else {
-                                mostrarMensaje(
-                                        "Aún no tienes trayectos registrados"
-                                );
+                                mostrarMensaje("Aún no tienes trayectos registrados");
                             }
-
                         } else {
-                            mostrarMensaje(
-                                    "Error al consultar los trayectos: "
-                                            + response.code()
-                            );
+                            mostrarMensaje("Error al consultar los trayectos: " + response.code());
                         }
                     }
 
@@ -124,12 +109,8 @@ public class ListaTrayectosActivity extends AppCompatActivity {
                             @NonNull Call<TrayectoResponse> call,
                             @NonNull Throwable t
                     ) {
-
                         progress.setVisibility(View.GONE);
-
-                        mostrarMensaje(
-                                "Error de conexión: " + t.getMessage()
-                        );
+                        mostrarMensaje("Error de conexión: " + t.getMessage());
                     }
                 });
     }
@@ -142,11 +123,9 @@ public class ListaTrayectosActivity extends AppCompatActivity {
     }
 
     private void abrirTrayecto(Trayecto trayecto) {
-
         if (trayecto == null
                 || trayecto.getNombre() == null
                 || trayecto.getNombre().trim().isEmpty()) {
-
             mostrarMensaje("No se pudo identificar el trayecto seleccionado");
             return;
         }
@@ -162,4 +141,3 @@ public class ListaTrayectosActivity extends AppCompatActivity {
         startActivity(intent);
     }
 }
-

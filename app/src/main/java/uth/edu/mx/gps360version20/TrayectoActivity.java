@@ -15,6 +15,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.preference.PreferenceManager;
 import android.provider.Settings;
+import android.util.Log;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -48,7 +49,13 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+import uth.edu.mx.gps360version20.dto.CoordenadaResponse;
 import uth.edu.mx.gps360version20.dto.Coordenadas;
+import uth.edu.mx.gps360version20.dto.Trayecto;
+import uth.edu.mx.gps360version20.ws.WebApiAdapter;
 
 public class TrayectoActivity extends AppCompatActivity {
 
@@ -66,10 +73,13 @@ public class TrayectoActivity extends AppCompatActivity {
     private Location ultimaUbicacion = null;
     private float distanciaTotalMetros = 0f;
 
+    private String usuario;
+
     private EditText etNombreRecorrido;
     private TextView tvEstado, tvCronometro, tvDistancia, tvVelocidad, tvPuntos;
     private Button btnIniciarReanudar, btnPausar, btnFinalizar;
 
+    // Cronómetro
     private final Handler handlerCronometro = new Handler(Looper.getMainLooper());
     private long tiempoInicioMs = 0L;
     private long tiempoAcumuladoMs = 0L;
@@ -85,7 +95,7 @@ public class TrayectoActivity extends AppCompatActivity {
         }
     };
 
-    // Lanzador para solicitar permisos de ubicación en tiempo de ejecución
+    // Validación de permisos
     private final ActivityResultLauncher<String[]> requestPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
                 Boolean fineGranted = result.getOrDefault(Manifest.permission.ACCESS_FINE_LOCATION, false);
@@ -108,6 +118,12 @@ public class TrayectoActivity extends AppCompatActivity {
         Configuration.getInstance().setUserAgentValue(getPackageName());
 
         setContentView(R.layout.activity_trayecto);
+
+        usuario = getIntent().getStringExtra("usuario");
+        if (usuario == null || usuario.trim().isEmpty()) {
+            usuario = "invitado";
+        }
+        usuario = usuario.trim();
 
         vincularVistas();
         configurarMapaOSM();
@@ -177,19 +193,51 @@ public class TrayectoActivity extends AppCompatActivity {
         }
         ultimaUbicacion = location;
 
+        // 1. Actualizar mapa OSMDroid
         GeoPoint nuevoPunto = new GeoPoint(location.getLatitude(), location.getLongitude());
         puntosMapa.add(nuevoPunto);
         polylineRuta.setPoints(puntosMapa);
         mapView.getController().animateTo(nuevoPunto);
         mapView.invalidate();
 
+        // 2. Guardar punto en DTO Coordenadas
+        SimpleDateFormat sdfPunto = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
         Coordenadas coord = new Coordenadas();
+        coord.setLatitud(location.getLatitude());
+        coord.setLongitud(location.getLongitude());
+        coord.setFecha_registro(sdfPunto.format(new Date()));
         listaCoordenadasDTO.add(coord);
 
+        // 3. Enviar coordenada al servidor (guardar_coordenada.php)
+        String nombreTrayectoActual = etNombreRecorrido.getText().toString().trim();
+        enviarCoordenadaAlServidor(nombreTrayectoActual, location.getLatitude(), location.getLongitude());
+
+        // 4. Actualizar indicadores en pantalla
         float velocidadKmh = location.hasSpeed() ? (location.getSpeed() * 3.6f) : 0f;
         tvDistancia.setText(String.format(Locale.getDefault(), "%.2f km", distanciaTotalMetros / 1000f));
         tvVelocidad.setText(String.format(Locale.getDefault(), "%.1f km/h", velocidadKmh));
-        tvPuntos.setText(puntosMapa.size() + " pts");
+        tvPuntos.setText(listaCoordenadasDTO.size() + " pts");
+    }
+
+    private void enviarCoordenadaAlServidor(String nombreTrayecto, double latitud, double longitud) {
+        WebApiAdapter.getApiService()
+                .guardarCoordenada(usuario, nombreTrayecto, latitud, longitud)
+                .enqueue(new Callback<CoordenadaResponse>() {
+                    @Override
+                    public void onResponse(@NonNull Call<CoordenadaResponse> call,
+                                           @NonNull Response<CoordenadaResponse> response) {
+                        if (response.isSuccessful() && response.body() != null && !response.body().isGuardado()) {
+                            Toast.makeText(TrayectoActivity.this,
+                                    "Aviso servidor: " + response.body().getMensaje(), Toast.LENGTH_SHORT).show();
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<CoordenadaResponse> call,
+                                          @NonNull Throwable t) {
+                        Log.e("TrayectoWS", "Error al guardar punto: " + t.getMessage());
+                    }
+                });
     }
 
     private void configurarBotones() {
@@ -309,9 +357,35 @@ public class TrayectoActivity extends AppCompatActivity {
         actualizarUIEstado();
 
         String nombreFinal = etNombreRecorrido.getText().toString().trim();
-        Toast.makeText(this,
-                "\"" + nombreFinal + "\" finalizado (" + tvCronometro.getText() + " - " + puntosMapa.size() + " pts)",
-                Toast.LENGTH_LONG).show();
+        String fechaCreacion = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date());
+
+        Trayecto trayectoFinal = new Trayecto();
+        trayectoFinal.setUsuario(usuario);
+        trayectoFinal.setNombre(nombreFinal);
+        trayectoFinal.setFecha_creacion(fechaCreacion);
+        trayectoFinal.setPuntos(listaCoordenadasDTO.size());
+
+        float distanciaKm = distanciaTotalMetros / 1000f;
+        String tiempoFormateado = tvCronometro.getText().toString();
+
+        new AlertDialog.Builder(this)
+                .setTitle("Resumen del Trayecto")
+                .setMessage(
+                        "Usuario: " + trayectoFinal.getUsuario() + "\n" +
+                                "Nombre: " + trayectoFinal.getNombre() + "\n" +
+                                "Fecha: " + trayectoFinal.getFecha_creacion() + "\n" +
+                                "Distancia: " + String.format(Locale.getDefault(), "%.2f km", distanciaKm) + "\n" +
+                                "Tiempo: " + tiempoFormateado + "\n" +
+                                "Puntos GPS registrados: " + trayectoFinal.getPuntos()
+                )
+                .setPositiveButton("Guardar y salir", (dialog, which) -> {
+                    Toast.makeText(this,
+                            "Trayecto \"" + trayectoFinal.getNombre() + "\" guardado",
+                            Toast.LENGTH_SHORT).show();
+                    finish();
+                })
+                .setNegativeButton("Cerrar", null)
+                .show();
     }
 
     private void actualizarTextoCronometro(long milisegundos) {
