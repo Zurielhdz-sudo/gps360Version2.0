@@ -19,7 +19,14 @@ public class MenuPrincipalActivity extends AppCompatActivity {
 
     private ListView listaDeTrayecto;
     private String[] elementos;
+
     private String usuario;
+    private String username;
+    private String nombre;
+    private String apellidoPaterno;
+    private String apellidoMaterno;
+    private String correoElectronico;
+    private int idPerfil;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -46,8 +53,14 @@ public class MenuPrincipalActivity extends AppCompatActivity {
                 }
         );
 
-        // Recibir el usuario que inició sesión
+        // Recibir todos los datos del usuario
         usuario = getIntent().getStringExtra("usuario");
+        username = getIntent().getStringExtra("username");
+        nombre = getIntent().getStringExtra("nombre");
+        apellidoPaterno = getIntent().getStringExtra("apellidoPaterno");
+        apellidoMaterno = getIntent().getStringExtra("apellidoMaterno");
+        correoElectronico = getIntent().getStringExtra("correoElectronico");
+        idPerfil = getIntent().getIntExtra("idPerfil", 0);
 
         listaDeTrayecto = findViewById(R.id.lista_menu);
 
@@ -124,7 +137,16 @@ public class MenuPrincipalActivity extends AppCompatActivity {
                         }
 
                         if (ii != null) {
+
+                            // Enviar los datos del usuario
                             ii.putExtra("usuario", usuario);
+                            ii.putExtra("username", username);
+                            ii.putExtra("nombre", nombre);
+                            ii.putExtra("apellidoPaterno", apellidoPaterno);
+                            ii.putExtra("apellidoMaterno", apellidoMaterno);
+                            ii.putExtra("correoElectronico", correoElectronico);
+                            ii.putExtra("idPerfil", idPerfil);
+
                             startActivity(ii);
                         }
                     }

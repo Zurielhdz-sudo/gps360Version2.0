@@ -31,11 +31,29 @@ public class GestionActivity extends AppCompatActivity {
         btnTransporte = findViewById(R.id.btnTransporte);
         btnCerrarSesion = findViewById(R.id.btnCerrarSesion);
 
-        btnPerfil.setOnClickListener(v ->
-                Toast.makeText(this,
-                        "Próximamente: Mi perfil",
-                        Toast.LENGTH_SHORT).show()
-        );
+        // Abrir pantalla Mi perfil
+        btnPerfil.setOnClickListener(v -> {
+            Intent intent = new Intent(
+                    GestionActivity.this,
+                    PerfilActivity.class
+            );
+
+            intent.putExtra("usuario", usuario);
+            intent.putExtra("username",
+                    getIntent().getStringExtra("username"));
+            intent.putExtra("nombre",
+                    getIntent().getStringExtra("nombre"));
+            intent.putExtra("apellidoPaterno",
+                    getIntent().getStringExtra("apellidoPaterno"));
+            intent.putExtra("apellidoMaterno",
+                    getIntent().getStringExtra("apellidoMaterno"));
+            intent.putExtra("correoElectronico",
+                    getIntent().getStringExtra("correoElectronico"));
+            intent.putExtra("idPerfil",
+                    getIntent().getIntExtra("idPerfil", 0));
+
+            startActivity(intent);
+        });
 
         btnConfiguracion.setOnClickListener(v ->
                 Toast.makeText(this,
