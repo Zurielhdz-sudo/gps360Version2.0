@@ -70,7 +70,6 @@ public class TrayectoActivity extends AppCompatActivity {
     private TextView tvEstado, tvCronometro, tvDistancia, tvVelocidad, tvPuntos;
     private Button btnIniciarReanudar, btnPausar, btnFinalizar;
 
-    // Cronómetro
     private final Handler handlerCronometro = new Handler(Looper.getMainLooper());
     private long tiempoInicioMs = 0L;
     private long tiempoAcumuladoMs = 0L;
@@ -86,7 +85,7 @@ public class TrayectoActivity extends AppCompatActivity {
         }
     };
 
-    // Validación de permisos
+    // Lanzador para solicitar permisos de ubicación en tiempo de ejecución
     private final ActivityResultLauncher<String[]> requestPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
                 Boolean fineGranted = result.getOrDefault(Manifest.permission.ACCESS_FINE_LOCATION, false);
@@ -108,7 +107,6 @@ public class TrayectoActivity extends AppCompatActivity {
         Configuration.getInstance().load(ctx, PreferenceManager.getDefaultSharedPreferences(ctx));
         Configuration.getInstance().setUserAgentValue(getPackageName());
 
-        // Asegúrate de que este nombre coincida con tu archivo XML
         setContentView(R.layout.activity_trayecto);
 
         vincularVistas();
@@ -173,7 +171,6 @@ public class TrayectoActivity extends AppCompatActivity {
         };
     }
 
-    // Método centralizado que guarda cada punto y actualiza el mapa y los contadores
     private void procesarNuevaUbicacion(Location location) {
         if (ultimaUbicacion != null) {
             distanciaTotalMetros += ultimaUbicacion.distanceTo(location);
@@ -187,9 +184,6 @@ public class TrayectoActivity extends AppCompatActivity {
         mapView.invalidate();
 
         Coordenadas coord = new Coordenadas();
-        // Descomenta según los setters de tu DTO Coordenadas:
-        // coord.setLatitud(location.getLatitude());
-        // coord.setLongitud(location.getLongitude());
         listaCoordenadasDTO.add(coord);
 
         float velocidadKmh = location.hasSpeed() ? (location.getSpeed() * 3.6f) : 0f;
@@ -256,7 +250,6 @@ public class TrayectoActivity extends AppCompatActivity {
 
     private void iniciarOReanudarCaptura() {
         if (estadoActual == EstadoCaptura.DETENIDO || estadoActual == EstadoCaptura.FINALIZADO) {
-            // Validar o asignar nombre automático al recorrido
             String nombre = etNombreRecorrido.getText().toString().trim();
             if (nombre.isEmpty()) {
                 nombre = "Recorrido " + new SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(new Date());
@@ -317,7 +310,7 @@ public class TrayectoActivity extends AppCompatActivity {
 
         String nombreFinal = etNombreRecorrido.getText().toString().trim();
         Toast.makeText(this,
-                "\"" + nombreFinal + "\" finalizado con " + puntosMapa.size() + " puntos",
+                "\"" + nombreFinal + "\" finalizado (" + tvCronometro.getText() + " - " + puntosMapa.size() + " pts)",
                 Toast.LENGTH_LONG).show();
     }
 
@@ -363,7 +356,6 @@ public class TrayectoActivity extends AppCompatActivity {
 
     @SuppressLint("MissingPermission")
     private void iniciarActualizacionesUbicacion() {
-        // 1. Captura inmediata del primer punto al presionar Iniciar
         fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
                 .addOnSuccessListener(location -> {
                     if (location != null && estadoActual == EstadoCaptura.EN_CURSO) {
@@ -371,7 +363,6 @@ public class TrayectoActivity extends AppCompatActivity {
                     }
                 });
 
-        // 2. Actualización continua cada 2 segundos
         LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000)
                 .setMinUpdateIntervalMillis(1000)
                 .build();
