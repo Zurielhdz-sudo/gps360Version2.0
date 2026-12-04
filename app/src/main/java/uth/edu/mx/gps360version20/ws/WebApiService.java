@@ -45,11 +45,11 @@ public interface WebApiService {
             @Query("trayecto") String trayecto
     );
 
-    // Eliminar lógicamente un trayecto
+    // Eliminar lógicamente un trayecto mediante su ID
     @FormUrlEncoded
     @POST("eliminar_trayecto.php")
     Call<EliminarTrayectoResponse> eliminarTrayecto(
             @Field("usuario") String usuario,
-            @Field("trayecto") String trayecto
+            @Field("id") int id
     );
 }

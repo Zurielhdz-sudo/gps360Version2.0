@@ -5,6 +5,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import android.widget.Button;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
@@ -24,13 +25,22 @@ public class TrayectoAdapter extends RecyclerView.Adapter<TrayectoAdapter.Trayec
         void onTrayecto(Trayecto trayecto);
     }
 
+    public interface OnEliminarClickListener {
+        void onEliminar(Trayecto trayecto);
+    }
+
     private final List<Trayecto> trayectos;
     private final OnTrayectoClickListener listener;
+    private final OnEliminarClickListener eliminarListener;
 
-    public TrayectoAdapter(List<Trayecto> trayectos,
-                           OnTrayectoClickListener listener) {
+    public TrayectoAdapter(
+            List<Trayecto> trayectos,
+            OnTrayectoClickListener listener,
+            OnEliminarClickListener eliminarListener) {
+
         this.trayectos = trayectos;
         this.listener = listener;
+        this.eliminarListener = eliminarListener;
     }
 
     public static class TrayectoViewHolder extends RecyclerView.ViewHolder {
@@ -39,6 +49,8 @@ public class TrayectoAdapter extends RecyclerView.Adapter<TrayectoAdapter.Trayec
         TextView tvTipoTransporte;
         TextView tvDistancia;
         TextView tvDuracion;
+        TextView tvNombreTrayecto;
+        Button btnEliminarTrayecto;
 
         public TrayectoViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -47,6 +59,8 @@ public class TrayectoAdapter extends RecyclerView.Adapter<TrayectoAdapter.Trayec
             tvTipoTransporte = itemView.findViewById(R.id.tvTipoTransporte);
             tvDistancia = itemView.findViewById(R.id.tvDistancia);
             tvDuracion = itemView.findViewById(R.id.tvDuracion);
+            tvNombreTrayecto = itemView.findViewById(R.id.tvNombreTrayecto);
+            btnEliminarTrayecto = itemView.findViewById(R.id.btnEliminarTrayecto);
         }
     }
 
@@ -67,12 +81,24 @@ public class TrayectoAdapter extends RecyclerView.Adapter<TrayectoAdapter.Trayec
 
         Trayecto trayecto = trayectos.get(position);
 
+        // Nombre del trayecto
+        String nombre = trayecto.getNombre();
+
+        holder.tvNombreTrayecto.setText(
+                nombre == null || nombre.trim().isEmpty()
+                        ? "Trayecto sin nombre"
+                        : nombre
+        );
+
+        // Fecha y hora
         holder.tvFechaHora.setText(
                 formatearFecha(trayecto.getCreado_en())
         );
 
+        // Tipo de transporte
         holder.tvTipoTransporte.setText("Trayecto GPS");
 
+        // Distancia
         holder.tvDistancia.setText(
                 String.format(
                         Locale.getDefault(),
@@ -81,6 +107,7 @@ public class TrayectoAdapter extends RecyclerView.Adapter<TrayectoAdapter.Trayec
                 )
         );
 
+        // Duración
         String duracion = trayecto.getDuracion();
 
         if (duracion == null || duracion.trim().isEmpty()) {
@@ -89,9 +116,17 @@ public class TrayectoAdapter extends RecyclerView.Adapter<TrayectoAdapter.Trayec
             holder.tvDuracion.setText(duracion);
         }
 
+        // Abrir mapa al tocar la tarjeta
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) {
                 listener.onTrayecto(trayecto);
+            }
+        });
+
+        // Eliminar trayecto
+        holder.btnEliminarTrayecto.setOnClickListener(v -> {
+            if (eliminarListener != null) {
+                eliminarListener.onEliminar(trayecto);
             }
         });
     }

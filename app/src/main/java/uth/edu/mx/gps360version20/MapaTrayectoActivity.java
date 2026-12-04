@@ -41,6 +41,7 @@ public class MapaTrayectoActivity extends AppCompatActivity {
 
     private String usuario;
     private String trayecto;
+    private int idTrayecto;
 
     private boolean eliminando = false;
 
@@ -65,14 +66,18 @@ public class MapaTrayectoActivity extends AppCompatActivity {
         mapa.setTilesScaledToDpi(true);
         mapa.getController().setZoom(15.0);
 
+        // Recibir datos del trayecto
         usuario = getIntent().getStringExtra("usuario");
         trayecto = getIntent().getStringExtra("trayecto");
+        idTrayecto = getIntent().getIntExtra("id", -1);
 
+        // Validar datos recibidos
         if (usuario == null || usuario.trim().isEmpty()
-                || trayecto == null || trayecto.trim().isEmpty()) {
+                || trayecto == null || trayecto.trim().isEmpty()
+                || idTrayecto <= 0) {
 
             tvResumen.setText(
-                    "No se recibieron los datos del trayecto seleccionado"
+                    "No se recibieron correctamente los datos del trayecto"
             );
 
             tvTitulo.setText("Trayecto no disponible");
@@ -89,7 +94,9 @@ public class MapaTrayectoActivity extends AppCompatActivity {
 
         obtenerCoordenadas();
 
-        btnEliminarTrayecto.setOnClickListener(v -> confirmarEliminacion());
+        btnEliminarTrayecto.setOnClickListener(
+                v -> confirmarEliminacion()
+        );
     }
 
     // Consultar las coordenadas del trayecto
@@ -169,7 +176,6 @@ public class MapaTrayectoActivity extends AppCompatActivity {
         Polyline bordeRuta = new Polyline(mapa);
 
         bordeRuta.setPoints(puntos);
-
         bordeRuta.getOutlinePaint().setColor(Color.WHITE);
         bordeRuta.getOutlinePaint().setStrokeWidth(17f);
 
@@ -179,7 +185,6 @@ public class MapaTrayectoActivity extends AppCompatActivity {
         Polyline ruta = new Polyline(mapa);
 
         ruta.setPoints(puntos);
-
         ruta.getOutlinePaint().setColor(
                 Color.parseColor("#2563EB")
         );
@@ -210,7 +215,7 @@ public class MapaTrayectoActivity extends AppCompatActivity {
 
         mapa.getOverlays().add(marcadorInicio);
 
-        // Automóvil azul en el último punto registrado
+        // Automóvil en el último punto registrado
         Marker marcadorAuto = new Marker(mapa);
 
         marcadorAuto.setPosition(fin);
@@ -312,7 +317,7 @@ public class MapaTrayectoActivity extends AppCompatActivity {
         btnEliminarTrayecto.setText("Eliminando...");
 
         WebApiAdapter.getApiService()
-                .eliminarTrayecto(usuario, trayecto)
+                .eliminarTrayecto(usuario, idTrayecto)
                 .enqueue(new Callback<EliminarTrayectoResponse>() {
 
                     @Override
@@ -329,7 +334,7 @@ public class MapaTrayectoActivity extends AppCompatActivity {
 
                             Toast.makeText(
                                     MapaTrayectoActivity.this,
-                                    "Trayecto eliminado correctamente",
+                                    body.getMensaje(),
                                     Toast.LENGTH_LONG
                             ).show();
 
@@ -343,6 +348,7 @@ public class MapaTrayectoActivity extends AppCompatActivity {
                             btnEliminarTrayecto.setText("Eliminar trayecto");
 
                             String mensaje = body != null
+                                    && body.getMensaje() != null
                                     ? body.getMensaje()
                                     : "Error al eliminar el trayecto";
 

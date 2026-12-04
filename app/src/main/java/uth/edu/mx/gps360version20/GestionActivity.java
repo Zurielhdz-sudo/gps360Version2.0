@@ -33,6 +33,7 @@ public class GestionActivity extends AppCompatActivity {
 
         // Abrir pantalla Mi perfil
         btnPerfil.setOnClickListener(v -> {
+
             Intent intent = new Intent(
                     GestionActivity.this,
                     PerfilActivity.class
@@ -55,24 +56,36 @@ public class GestionActivity extends AppCompatActivity {
             startActivity(intent);
         });
 
-        btnConfiguracion.setOnClickListener(v ->
-                Toast.makeText(this,
-                        "Próximamente: Configuración",
-                        Toast.LENGTH_SHORT).show()
-        );
+        // Abrir Configuración
+        btnConfiguracion.setOnClickListener(v -> {
 
+            Intent intent = new Intent(
+                    GestionActivity.this,
+                    ConfiguracionActivity.class
+            );
+
+            startActivity(intent);
+        });
+
+        // Permisos de ubicación
         btnUbicacion.setOnClickListener(v ->
                 Toast.makeText(this,
                         "Próximamente: Permisos de ubicación",
                         Toast.LENGTH_SHORT).show()
         );
 
-        btnTransporte.setOnClickListener(v ->
-                Toast.makeText(this,
-                        "Próximamente: Preferencias de transporte",
-                        Toast.LENGTH_SHORT).show()
-        );
+        // Preferencias de transporte
+        btnTransporte.setOnClickListener(v -> {
 
+            Intent intent = new Intent(
+                    GestionActivity.this,
+                    TransporteActivity.class
+            );
+
+            startActivity(intent);
+        });
+
+        // Cerrar sesión
         btnCerrarSesion.setOnClickListener(v -> cerrarSesion());
     }
 

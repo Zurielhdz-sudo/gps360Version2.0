@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F2F5FA"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <!-- Encabezado -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#102B50"
+            android:orientation="vertical"
+            android:padding="22dp"
+            android:layout_marginBottom="25dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="GPS 360"
+                android:textColor="#FFFFFF"
+                android:textSize="25sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Preferencias de transporte"
+                android:textColor="#FFFFFF"
+                android:textSize="17sp"
+                android:layout_marginTop="5dp" />
+
+        </LinearLayout>
+
+        <!-- Descripción -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Selecciona tu medio de transporte habitual:"
+            android:textColor="#102B50"
+            android:textSize="17sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="15dp" />
+
+        <!-- Opciones -->
+        <RadioGroup
+            android:id="@+id/radioGrupoTransporte"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#FFFFFF"
+            android:orientation="vertical"
+            android:padding="15dp">
+
+            <RadioButton
+                android:id="@+id/radioMotocicleta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="12dp"
+                android:text="🏍️ Motocicleta"
+                android:textColor="#102B50"
+                android:textSize="16sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#E1E7EF" />
+
+            <RadioButton
+                android:id="@+id/radioAutomovil"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="12dp"
+                android:text="🚗 Automóvil"
+                android:textColor="#102B50"
+                android:textSize="16sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#E1E7EF" />
+
+            <RadioButton
+                android:id="@+id/radioBicicleta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="12dp"
+                android:text="🚲 Bicicleta"
+                android:textColor="#102B50"
+                android:textSize="16sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#E1E7EF" />
+
+            <RadioButton
+                android:id="@+id/radioPie"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="12dp"
+                android:text="🚶 A pie"
+                android:textColor="#102B50"
+                android:textSize="16sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#E1E7EF" />
+
+            <RadioButton
+                android:id="@+id/radioPublico"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="12dp"
+                android:text="🚌 Transporte público"
+                android:textColor="#102B50"
+                android:textSize="16sp" />
+
+        </RadioGroup>
+
+        <!-- Botón guardar -->
+        <Button
+            android:id="@+id/btnGuardarTransporte"
+            android:layout_width="match_parent"
+            android:layout_height="55dp"
+            android:layout_marginTop="25dp"
+            android:backgroundTint="#102B50"
+            android:text="Guardar preferencia"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="25dp"
+            android:gravity="center"
+            android:text="GPS 360 · Versión 2.0"
+            android:textColor="#8291A5"
+            android:textSize="12sp" />
+
+    </LinearLayout>
+
+</ScrollView>
