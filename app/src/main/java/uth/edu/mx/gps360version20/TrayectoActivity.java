@@ -56,6 +56,7 @@ import retrofit2.Response;
 
 import uth.edu.mx.gps360version20.dto.CoordenadaResponse;
 import uth.edu.mx.gps360version20.dto.Coordenadas;
+import uth.edu.mx.gps360version20.dto.FinalizarTrayectoResponse;
 import uth.edu.mx.gps360version20.dto.Trayecto;
 import uth.edu.mx.gps360version20.ws.WebApiAdapter;
 
@@ -81,6 +82,9 @@ public class TrayectoActivity extends AppCompatActivity {
     private float distanciaTotalMetros = 0f;
 
     private String usuario;
+
+    // ID del trayecto registrado en MySQL
+    private int trayectoId = -1;
 
     private EditText etNombreRecorrido;
 
@@ -362,6 +366,19 @@ public class TrayectoActivity extends AppCompatActivity {
                                 && response.body() != null
                                 && response.body().isGuardado()) {
 
+                            // Recuperar el ID del trayecto de MySQL
+                            try {
+                                trayectoId = Integer.parseInt(
+                                        response.body().getTrayectoId()
+                                );
+                            } catch (NumberFormatException | NullPointerException e) {
+                                Log.e(
+                                        "TrayectoWS",
+                                        "No se pudo recuperar el ID del trayecto",
+                                        e
+                                );
+                            }
+
                             Log.d(
                                     "TrayectoWS",
                                     "Coordenada guardada. ID: "
@@ -405,6 +422,77 @@ public class TrayectoActivity extends AppCompatActivity {
                                 "No se pudo conectar con el servidor",
                                 Toast.LENGTH_SHORT
                         ).show();
+                    }
+                });
+    }
+
+    // NUEVO: guardar distancia y duración del trayecto en MySQL
+    private void guardarResumenEnServidor(
+            String nombreTrayecto,
+            double distanciaKm,
+            String duracion) {
+
+        WebApiAdapter.getApiService()
+                .finalizarTrayecto(
+                        Math.max(trayectoId, 0),
+                        usuario,
+                        nombreTrayecto,
+                        distanciaKm,
+                        duracion
+                )
+                .enqueue(new Callback<FinalizarTrayectoResponse>() {
+
+                    @Override
+                    public void onResponse(
+                            @NonNull Call<FinalizarTrayectoResponse> call,
+                            @NonNull Response<FinalizarTrayectoResponse> response) {
+
+                        if (response.isSuccessful()
+                                && response.body() != null
+                                && response.body().isGuardado()) {
+
+                            Toast.makeText(
+                                    TrayectoActivity.this,
+                                    "¡Trayecto guardado correctamente!",
+                                    Toast.LENGTH_LONG
+                            ).show();
+
+                            finish();
+
+                        } else {
+
+                            String mensaje = "No se pudo guardar el resumen";
+
+                            if (response.body() != null) {
+                                mensaje = response.body().getMensaje();
+                            }
+
+                            Toast.makeText(
+                                    TrayectoActivity.this,
+                                    mensaje,
+                                    Toast.LENGTH_LONG
+                            ).show();
+
+                            Log.e("TrayectoWS", mensaje);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(
+                            @NonNull Call<FinalizarTrayectoResponse> call,
+                            @NonNull Throwable t) {
+
+                        Toast.makeText(
+                                TrayectoActivity.this,
+                                "Error de conexión. El trayecto no se confirmó en el servidor.",
+                                Toast.LENGTH_LONG
+                        ).show();
+
+                        Log.e(
+                                "TrayectoWS",
+                                "Error al finalizar trayecto",
+                                t
+                        );
                     }
                 });
     }
@@ -552,6 +640,9 @@ public class TrayectoActivity extends AppCompatActivity {
             ultimaUbicacion = null;
             tiempoAcumuladoMs = 0L;
 
+            // NUEVO: preparar el ID para un trayecto nuevo
+            trayectoId = -1;
+
             tvCronometro.setText("00:00:00");
             tvDistancia.setText("0.00 km");
             tvVelocidad.setText("0.0 km/h");
@@ -607,6 +698,9 @@ public class TrayectoActivity extends AppCompatActivity {
                     SystemClock.elapsedRealtime() - tiempoInicioMs;
         }
 
+        // NUEVO: actualizar el cronómetro con el tiempo final
+        actualizarTextoCronometro(tiempoAcumuladoMs);
+
         estadoActual = EstadoCaptura.FINALIZADO;
 
         handlerCronometro.removeCallbacks(runnableCronometro);
@@ -658,13 +752,12 @@ public class TrayectoActivity extends AppCompatActivity {
                         "Guardar y salir",
                         (dialog, which) -> {
 
-                            Toast.makeText(
-                                    this,
-                                    "El registro de coordenadas fue enviado al servidor",
-                                    Toast.LENGTH_SHORT
-                            ).show();
-
-                            finish();
+                            // NUEVO: enviar resumen al servidor
+                            guardarResumenEnServidor(
+                                    nombreFinal,
+                                    distanciaKm,
+                                    tiempoFormateado
+                            );
                         }
                 )
                 .setNegativeButton("Cerrar", null)

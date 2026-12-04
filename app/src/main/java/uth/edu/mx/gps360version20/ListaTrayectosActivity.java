@@ -7,6 +7,7 @@ import android.view.View;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.PopupMenu;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -15,7 +16,11 @@ import androidx.recyclerview.widget.DividerItemDecoration;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -32,8 +37,11 @@ public class ListaTrayectosActivity extends AppCompatActivity {
     private RecyclerView rvTrayectos;
     private ProgressBar progress;
     private TextView tvMensaje;
+    private View btnOrdenar;
 
     private String usuario;
+
+    private List<Trayecto> trayectosActuales = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,6 +51,7 @@ public class ListaTrayectosActivity extends AppCompatActivity {
         rvTrayectos = findViewById(R.id.rvTrayectos);
         progress = findViewById(R.id.progress);
         tvMensaje = findViewById(R.id.tvMensaje);
+        btnOrdenar = findViewById(R.id.btnOrdenar);
 
         rvTrayectos.setLayoutManager(new LinearLayoutManager(this));
 
@@ -52,6 +61,9 @@ public class ListaTrayectosActivity extends AppCompatActivity {
                         DividerItemDecoration.VERTICAL
                 )
         );
+
+        // Abrir menú de ordenamiento
+        btnOrdenar.setOnClickListener(v -> mostrarMenuOrdenamiento());
 
         usuario = getIntent().getStringExtra("usuario");
 
@@ -103,19 +115,16 @@ public class ListaTrayectosActivity extends AppCompatActivity {
                                     && lista != null
                                     && !lista.isEmpty()) {
 
-                                TrayectoAdapter adapter =
-                                        new TrayectoAdapter(
-                                                lista,
-                                                trayecto -> abrirTrayecto(trayecto),
-                                                trayecto -> confirmarEliminar(trayecto)
-                                        );
+                                trayectosActuales = new ArrayList<>(lista);
 
-                                rvTrayectos.setAdapter(adapter);
+                                // Orden inicial: más recientes
+                                ordenarRecientes();
 
-                                rvTrayectos.setVisibility(View.VISIBLE);
-                                tvMensaje.setVisibility(View.GONE);
+                                mostrarLista();
 
                             } else {
+
+                                trayectosActuales.clear();
 
                                 mostrarMensaje(
                                         "Aún no tienes trayectos registrados"
@@ -144,6 +153,157 @@ public class ListaTrayectosActivity extends AppCompatActivity {
                         );
                     }
                 });
+    }
+
+    // Mostrar el menú de ordenamiento
+    private void mostrarMenuOrdenamiento() {
+
+        if (trayectosActuales.isEmpty()) {
+            Toast.makeText(
+                    this,
+                    "No hay trayectos para ordenar",
+                    Toast.LENGTH_SHORT
+            ).show();
+
+            return;
+        }
+
+        PopupMenu popup = new PopupMenu(this, btnOrdenar);
+
+        popup.getMenu().add(0, 1, 0, "Nombre A-Z");
+        popup.getMenu().add(0, 2, 1, "Nombre Z-A");
+        popup.getMenu().add(0, 3, 2, "Más recientes");
+        popup.getMenu().add(0, 4, 3, "Más antiguos");
+        popup.getMenu().add(0, 5, 4, "Mayor distancia");
+        popup.getMenu().add(0, 6, 5, "Menor distancia");
+
+        popup.setOnMenuItemClickListener(item -> {
+
+            switch (item.getItemId()) {
+
+                case 1:
+                    ordenarNombreAZ();
+                    break;
+
+                case 2:
+                    ordenarNombreZA();
+                    break;
+
+                case 3:
+                    ordenarRecientes();
+                    break;
+
+                case 4:
+                    ordenarAntiguos();
+                    break;
+
+                case 5:
+                    ordenarMayorDistancia();
+                    break;
+
+                case 6:
+                    ordenarMenorDistancia();
+                    break;
+
+                default:
+                    return false;
+            }
+
+            mostrarLista();
+
+            return true;
+        });
+
+        popup.show();
+    }
+
+    // Nombre de A a Z
+    private void ordenarNombreAZ() {
+
+        Collections.sort(trayectosActuales,
+                (a, b) -> obtenerNombre(a).compareToIgnoreCase(
+                        obtenerNombre(b)
+                ));
+    }
+
+    // Nombre de Z a A
+    private void ordenarNombreZA() {
+
+        Collections.sort(trayectosActuales,
+                (a, b) -> obtenerNombre(b).compareToIgnoreCase(
+                        obtenerNombre(a)
+                ));
+    }
+
+    // Más recientes primero
+    private void ordenarRecientes() {
+
+        Collections.sort(trayectosActuales,
+                (a, b) -> obtenerFecha(b).compareTo(
+                        obtenerFecha(a)
+                ));
+    }
+
+    // Más antiguos primero
+    private void ordenarAntiguos() {
+
+        Collections.sort(trayectosActuales,
+                (a, b) -> obtenerFecha(a).compareTo(
+                        obtenerFecha(b)
+                ));
+    }
+
+    // Mayor distancia primero
+    private void ordenarMayorDistancia() {
+
+        Collections.sort(trayectosActuales,
+                (a, b) -> Double.compare(
+                        b.getDistancia_km(),
+                        a.getDistancia_km()
+                ));
+    }
+
+    // Menor distancia primero
+    private void ordenarMenorDistancia() {
+
+        Collections.sort(trayectosActuales,
+                (a, b) -> Double.compare(
+                        a.getDistancia_km(),
+                        b.getDistancia_km()
+                ));
+    }
+
+    private String obtenerNombre(Trayecto trayecto) {
+
+        if (trayecto.getNombre() == null) {
+            return "";
+        }
+
+        return trayecto.getNombre().toLowerCase(Locale.ROOT);
+    }
+
+    private String obtenerFecha(Trayecto trayecto) {
+
+        if (trayecto.getCreado_en() == null) {
+            return "";
+        }
+
+        return trayecto.getCreado_en();
+    }
+
+    // Actualizar el RecyclerView conservando sus acciones
+    private void mostrarLista() {
+
+        TrayectoAdapter adapter = new TrayectoAdapter(
+                trayectosActuales,
+                trayecto -> abrirTrayecto(trayecto),
+                trayecto -> confirmarEliminar(trayecto)
+        );
+
+        rvTrayectos.setAdapter(adapter);
+
+        rvTrayectos.setVisibility(View.VISIBLE);
+        tvMensaje.setVisibility(View.GONE);
     }
 
     // Mostrar confirmación antes de eliminar
@@ -208,7 +368,6 @@ public class ListaTrayectosActivity extends AppCompatActivity {
                                     Toast.LENGTH_SHORT
                             ).show();
 
-                            // Actualizar la lista
                             cargarTrayectos();
 
                         } else {

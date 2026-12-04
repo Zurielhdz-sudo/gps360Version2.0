@@ -13,6 +13,7 @@ import uth.edu.mx.gps360version20.dto.CoordenadaResponse;
 import uth.edu.mx.gps360version20.dto.DetalleTrayectoResponse;
 import uth.edu.mx.gps360version20.dto.TrayectoResponse;
 import uth.edu.mx.gps360version20.dto.EliminarTrayectoResponse;
+import uth.edu.mx.gps360version20.dto.FinalizarTrayectoResponse;
 
 public interface WebApiService {
 
@@ -51,5 +52,15 @@ public interface WebApiService {
     Call<EliminarTrayectoResponse> eliminarTrayecto(
             @Field("usuario") String usuario,
             @Field("id") int id
+    );
+    // Finalizar trayecto y guardar distancia y duración
+    @FormUrlEncoded
+    @POST("finalizar_trayecto.php")
+    Call<FinalizarTrayectoResponse> finalizarTrayecto(
+            @Field("id") int id,
+            @Field("usuario") String usuario,
+            @Field("trayecto") String trayecto,
+            @Field("distancia_km") double distanciaKm,
+            @Field("duracion") String duracion
     );
 }
