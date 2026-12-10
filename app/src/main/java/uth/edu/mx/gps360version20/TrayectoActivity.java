@@ -3,13 +3,15 @@ package uth.edu.mx.gps360version20;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
 import android.location.Location;
 import android.location.LocationManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -29,13 +31,6 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
-import com.google.android.gms.location.FusedLocationProviderClient;
-import com.google.android.gms.location.LocationCallback;
-import com.google.android.gms.location.LocationRequest;
-import com.google.android.gms.location.LocationResult;
-import com.google.android.gms.location.LocationServices;
-import com.google.android.gms.location.Priority;
-
 import org.osmdroid.config.Configuration;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
 import org.osmdroid.util.GeoPoint;
@@ -54,7 +49,6 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-import uth.edu.mx.gps360version20.dto.CoordenadaResponse;
 import uth.edu.mx.gps360version20.dto.Coordenadas;
 import uth.edu.mx.gps360version20.dto.FinalizarTrayectoResponse;
 import uth.edu.mx.gps360version20.dto.Trayecto;
@@ -63,29 +57,35 @@ import uth.edu.mx.gps360version20.ws.WebApiAdapter;
 public class TrayectoActivity extends AppCompatActivity {
 
     private enum EstadoCaptura {
-        DETENIDO, EN_CURSO, PAUSADO, FINALIZADO
+        DETENIDO,
+        EN_CURSO,
+        PAUSADO,
+        FINALIZADO
     }
 
     private EstadoCaptura estadoActual = EstadoCaptura.DETENIDO;
 
+    // Mapa
     private MapView mapView;
     private Polyline polylineRuta;
     private MyLocationNewOverlay locationOverlay;
 
-    private FusedLocationProviderClient fusedLocationClient;
-    private LocationCallback locationCallback;
-
+    // Datos del recorrido
     private final List<GeoPoint> puntosMapa = new ArrayList<>();
     private final List<Coordenadas> listaCoordenadasDTO = new ArrayList<>();
 
     private Location ultimaUbicacion = null;
+
     private float distanciaTotalMetros = 0f;
 
     private String usuario;
 
-    // ID del trayecto registrado en MySQL
     private int trayectoId = -1;
+    private int puntosEnviadosActividad = 0;
 
+    private boolean receiverRegistrado = false;
+
+    // Vistas
     private EditText etNombreRecorrido;
 
     private TextView tvEstado;
@@ -106,6 +106,7 @@ public class TrayectoActivity extends AppCompatActivity {
     private long tiempoAcumuladoMs = 0L;
 
     private final Runnable runnableCronometro = new Runnable() {
+
         @Override
         public void run() {
 
@@ -121,7 +122,7 @@ public class TrayectoActivity extends AppCompatActivity {
         }
     };
 
-    // Permisos de ubicación
+    // Solicitud de permisos de ubicación
     private final ActivityResultLauncher<String[]> requestPermissionLauncher =
             registerForActivityResult(
                     new ActivityResultContracts.RequestMultiplePermissions(),
@@ -141,7 +142,8 @@ public class TrayectoActivity extends AppCompatActivity {
                                 || Boolean.TRUE.equals(coarseGranted)) {
 
                             activarOverlayUbicacionOSM();
-                            verificarGPSActivoYArrancar();
+
+                            solicitarPermisoNotificaciones();
 
                         } else {
 
@@ -149,6 +151,89 @@ public class TrayectoActivity extends AppCompatActivity {
                         }
                     }
             );
+
+    // Solicitud de permisos de notificaciones
+    private final ActivityResultLauncher<String> notificationPermissionLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.RequestPermission(),
+                    concedido -> verificarGPSActivoYArrancar()
+            );
+
+    // Recibir información del servicio GPS
+    private final BroadcastReceiver capturaReceiver =
+            new BroadcastReceiver() {
+
+                @Override
+                public void onReceive(Context context, Intent intent) {
+
+                    if (intent == null) {
+                        return;
+                    }
+
+                    boolean coordenadaNueva = intent.getBooleanExtra(
+                            CapturaService.EXTRA_COORDENADA_NUEVA,
+                            false
+                    );
+
+                    boolean guardado = intent.getBooleanExtra(
+                            CapturaService.EXTRA_GUARDADO,
+                            false
+                    );
+
+                    // Recibir ubicación para dibujar en el mapa
+                    if (coordenadaNueva) {
+
+                        double latitud = intent.getDoubleExtra(
+                                CapturaService.EXTRA_LATITUD,
+                                0
+                        );
+
+                        double longitud = intent.getDoubleExtra(
+                                CapturaService.EXTRA_LONGITUD,
+                                0
+                        );
+
+                        float velocidad = intent.getFloatExtra(
+                                CapturaService.EXTRA_VELOCIDAD,
+                                0
+                        );
+
+                        actualizarUbicacionDesdeServicio(
+                                latitud,
+                                longitud,
+                                velocidad
+                        );
+                    }
+
+                    // Recibir confirmación de MySQL
+                    if (guardado) {
+
+                        puntosEnviadosActividad = intent.getIntExtra(
+                                CapturaService.EXTRA_PUNTOS,
+                                puntosEnviadosActividad
+                        );
+
+                        trayectoId = intent.getIntExtra(
+                                CapturaService.EXTRA_TRAYECTO_ID,
+                                trayectoId
+                        );
+
+                        tvPuntos.setText(
+                                puntosEnviadosActividad + " pts"
+                        );
+
+                        Log.d(
+                                "TrayectoActivity",
+                                "Puntos confirmados: "
+                                        + puntosEnviadosActividad
+                        );
+                    }
+                }
+            };
+
+    // ==========================================
+    // CICLO DE VIDA
+    // ==========================================
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -177,17 +262,85 @@ public class TrayectoActivity extends AppCompatActivity {
 
         configurarMapaOSM();
 
-        fusedLocationClient =
-                LocationServices.getFusedLocationProviderClient(this);
-
         if (tienePermisoUbicacion()) {
             activarOverlayUbicacionOSM();
         }
 
-        configurarLocationCallback();
         configurarBotones();
+
         actualizarUIEstado();
     }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+
+        registrarReceiver();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+
+        if (mapView != null) {
+            mapView.onResume();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+
+        if (mapView != null) {
+            mapView.onPause();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+
+        handlerCronometro.removeCallbacks(runnableCronometro);
+
+        liberarReceiver();
+    }
+
+    // ==========================================
+    // REGISTRO DEL BROADCAST RECEIVER
+    // ==========================================
+
+    private void registrarReceiver() {
+
+        if (!receiverRegistrado) {
+
+            IntentFilter filter = new IntentFilter(
+                    CapturaService.ACTION_ACTUALIZAR
+            );
+
+            ContextCompat.registerReceiver(
+                    this,
+                    capturaReceiver,
+                    filter,
+                    ContextCompat.RECEIVER_NOT_EXPORTED
+            );
+
+            receiverRegistrado = true;
+        }
+    }
+
+    private void liberarReceiver() {
+
+        if (receiverRegistrado) {
+
+            unregisterReceiver(capturaReceiver);
+
+            receiverRegistrado = false;
+        }
+    }
+
+    // ==========================================
+    // VINCULAR VISTAS
+    // ==========================================
 
     private void vincularVistas() {
 
@@ -206,6 +359,10 @@ public class TrayectoActivity extends AppCompatActivity {
         btnFinalizar = findViewById(R.id.btnFinalizar);
     }
 
+    // ==========================================
+    // CONFIGURACIÓN DEL MAPA
+    // ==========================================
+
     private void configurarMapaOSM() {
 
         mapView.setTileSource(TileSourceFactory.MAPNIK);
@@ -217,7 +374,7 @@ public class TrayectoActivity extends AppCompatActivity {
         polylineRuta = new Polyline(mapView);
 
         polylineRuta.getOutlinePaint().setColor(
-                Color.parseColor("#1976D2")
+                android.graphics.Color.parseColor("#1976D2")
         );
 
         polylineRuta.getOutlinePaint().setStrokeWidth(12f);
@@ -227,7 +384,7 @@ public class TrayectoActivity extends AppCompatActivity {
 
     private void activarOverlayUbicacionOSM() {
 
-        if (locationOverlay == null) {
+        if (locationOverlay == null && tienePermisoUbicacion()) {
 
             locationOverlay = new MyLocationNewOverlay(
                     new GpsMyLocationProvider(this),
@@ -243,30 +400,27 @@ public class TrayectoActivity extends AppCompatActivity {
         }
     }
 
-    private void configurarLocationCallback() {
+    // ==========================================
+    // RECIBIR UBICACIONES DEL SERVICIO
+    // ==========================================
 
-        locationCallback = new LocationCallback() {
+    private void actualizarUbicacionDesdeServicio(
+            double latitud,
+            double longitud,
+            float velocidad
+    ) {
 
-            @Override
-            public void onLocationResult(
-                    @NonNull LocationResult locationResult) {
+        if (estadoActual != EstadoCaptura.EN_CURSO) {
+            return;
+        }
 
-                if (estadoActual != EstadoCaptura.EN_CURSO) {
-                    return;
-                }
+        Location location = new Location("GPS360");
 
-                for (Location location : locationResult.getLocations()) {
+        location.setLatitude(latitud);
+        location.setLongitude(longitud);
+        location.setSpeed(velocidad / 3.6f);
 
-                    if (location != null) {
-                        procesarNuevaUbicacion(location);
-                    }
-                }
-            }
-        };
-    }
-
-    private void procesarNuevaUbicacion(Location location) {
-
+        // Calcular distancia
         if (ultimaUbicacion != null) {
 
             distanciaTotalMetros +=
@@ -275,10 +429,10 @@ public class TrayectoActivity extends AppCompatActivity {
 
         ultimaUbicacion = location;
 
-        // Actualizar mapa
+        // Crear punto para el mapa
         GeoPoint nuevoPunto = new GeoPoint(
-                location.getLatitude(),
-                location.getLongitude()
+                latitud,
+                longitud
         );
 
         puntosMapa.add(nuevoPunto);
@@ -289,38 +443,24 @@ public class TrayectoActivity extends AppCompatActivity {
 
         mapView.invalidate();
 
-        // Crear DTO de coordenada
-        SimpleDateFormat sdfPunto = new SimpleDateFormat(
+        // Crear DTO para el resumen
+        Coordenadas coord = new Coordenadas();
+
+        coord.setLatitud(latitud);
+        coord.setLongitud(longitud);
+
+        SimpleDateFormat sdf = new SimpleDateFormat(
                 "yyyy-MM-dd HH:mm:ss",
                 Locale.getDefault()
         );
 
-        Coordenadas coord = new Coordenadas();
-
-        coord.setLatitud(location.getLatitude());
-        coord.setLongitud(location.getLongitude());
-
         coord.setFecha_registro(
-                sdfPunto.format(new Date())
+                sdf.format(new Date())
         );
 
         listaCoordenadasDTO.add(coord);
 
-        // Enviar coordenada al servidor
-        String nombreTrayectoActual =
-                etNombreRecorrido.getText().toString().trim();
-
-        enviarCoordenadaAlServidor(
-                nombreTrayectoActual,
-                location.getLatitude(),
-                location.getLongitude()
-        );
-
-        // Actualizar indicadores
-        float velocidadKmh = location.hasSpeed()
-                ? location.getSpeed() * 3.6f
-                : 0f;
-
+        // Actualizar distancia
         tvDistancia.setText(
                 String.format(
                         Locale.getDefault(),
@@ -329,173 +469,19 @@ public class TrayectoActivity extends AppCompatActivity {
                 )
         );
 
+        // Actualizar velocidad
         tvVelocidad.setText(
                 String.format(
                         Locale.getDefault(),
                         "%.1f km/h",
-                        velocidadKmh
+                        velocidad
                 )
         );
-
-        tvPuntos.setText(
-                listaCoordenadasDTO.size() + " pts"
-        );
     }
 
-    // Enviar coordenadas al servidor
-    private void enviarCoordenadaAlServidor(
-            String nombreTrayecto,
-            double latitud,
-            double longitud) {
-
-        WebApiAdapter.getApiService()
-                .guardarCoordenada(
-                        usuario,
-                        nombreTrayecto,
-                        latitud,
-                        longitud
-                )
-                .enqueue(new Callback<CoordenadaResponse>() {
-
-                    @Override
-                    public void onResponse(
-                            @NonNull Call<CoordenadaResponse> call,
-                            @NonNull Response<CoordenadaResponse> response) {
-
-                        if (response.isSuccessful()
-                                && response.body() != null
-                                && response.body().isGuardado()) {
-
-                            // Recuperar el ID del trayecto de MySQL
-                            try {
-                                trayectoId = Integer.parseInt(
-                                        response.body().getTrayectoId()
-                                );
-                            } catch (NumberFormatException | NullPointerException e) {
-                                Log.e(
-                                        "TrayectoWS",
-                                        "No se pudo recuperar el ID del trayecto",
-                                        e
-                                );
-                            }
-
-                            Log.d(
-                                    "TrayectoWS",
-                                    "Coordenada guardada. ID: "
-                                            + response.body().getTrayectoId()
-                            );
-
-                        } else {
-
-                            String mensaje =
-                                    "Error al guardar coordenada. HTTP: "
-                                            + response.code();
-
-                            if (response.body() != null) {
-                                mensaje += " - "
-                                        + response.body().getMensaje();
-                            }
-
-                            Log.e("TrayectoWS", mensaje);
-
-                            Toast.makeText(
-                                    TrayectoActivity.this,
-                                    mensaje,
-                                    Toast.LENGTH_SHORT
-                            ).show();
-                        }
-                    }
-
-                    @Override
-                    public void onFailure(
-                            @NonNull Call<CoordenadaResponse> call,
-                            @NonNull Throwable t) {
-
-                        Log.e(
-                                "TrayectoWS",
-                                "Error de conexión: " + t.getMessage(),
-                                t
-                        );
-
-                        Toast.makeText(
-                                TrayectoActivity.this,
-                                "No se pudo conectar con el servidor",
-                                Toast.LENGTH_SHORT
-                        ).show();
-                    }
-                });
-    }
-
-    // NUEVO: guardar distancia y duración del trayecto en MySQL
-    private void guardarResumenEnServidor(
-            String nombreTrayecto,
-            double distanciaKm,
-            String duracion) {
-
-        WebApiAdapter.getApiService()
-                .finalizarTrayecto(
-                        Math.max(trayectoId, 0),
-                        usuario,
-                        nombreTrayecto,
-                        distanciaKm,
-                        duracion
-                )
-                .enqueue(new Callback<FinalizarTrayectoResponse>() {
-
-                    @Override
-                    public void onResponse(
-                            @NonNull Call<FinalizarTrayectoResponse> call,
-                            @NonNull Response<FinalizarTrayectoResponse> response) {
-
-                        if (response.isSuccessful()
-                                && response.body() != null
-                                && response.body().isGuardado()) {
-
-                            Toast.makeText(
-                                    TrayectoActivity.this,
-                                    "¡Trayecto guardado correctamente!",
-                                    Toast.LENGTH_LONG
-                            ).show();
-
-                            finish();
-
-                        } else {
-
-                            String mensaje = "No se pudo guardar el resumen";
-
-                            if (response.body() != null) {
-                                mensaje = response.body().getMensaje();
-                            }
-
-                            Toast.makeText(
-                                    TrayectoActivity.this,
-                                    mensaje,
-                                    Toast.LENGTH_LONG
-                            ).show();
-
-                            Log.e("TrayectoWS", mensaje);
-                        }
-                    }
-
-                    @Override
-                    public void onFailure(
-                            @NonNull Call<FinalizarTrayectoResponse> call,
-                            @NonNull Throwable t) {
-
-                        Toast.makeText(
-                                TrayectoActivity.this,
-                                "Error de conexión. El trayecto no se confirmó en el servidor.",
-                                Toast.LENGTH_LONG
-                        ).show();
-
-                        Log.e(
-                                "TrayectoWS",
-                                "Error al finalizar trayecto",
-                                t
-                        );
-                    }
-                });
-    }
+    // ==========================================
+    // CONFIGURAR BOTONES
+    // ==========================================
 
     private void configurarBotones() {
 
@@ -512,12 +498,17 @@ public class TrayectoActivity extends AppCompatActivity {
         );
     }
 
+    // ==========================================
+    // PERMISOS
+    // ==========================================
+
     private boolean tienePermisoUbicacion() {
 
         return ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.ACCESS_FINE_LOCATION
         ) == PackageManager.PERMISSION_GRANTED
+
                 || ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.ACCESS_COARSE_LOCATION
@@ -529,7 +520,8 @@ public class TrayectoActivity extends AppCompatActivity {
         if (tienePermisoUbicacion()) {
 
             activarOverlayUbicacionOSM();
-            verificarGPSActivoYArrancar();
+
+            solicitarPermisoNotificaciones();
 
         } else {
 
@@ -538,6 +530,26 @@ public class TrayectoActivity extends AppCompatActivity {
                     Manifest.permission.ACCESS_COARSE_LOCATION
             });
         }
+    }
+
+    private void solicitarPermisoNotificaciones() {
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+
+            if (ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED) {
+
+                notificationPermissionLauncher.launch(
+                        Manifest.permission.POST_NOTIFICATIONS
+                );
+
+                return;
+            }
+        }
+
+        verificarGPSActivoYArrancar();
     }
 
     private void verificarGPSActivoYArrancar() {
@@ -610,6 +622,67 @@ public class TrayectoActivity extends AppCompatActivity {
                 .show();
     }
 
+    // ==========================================
+    // INICIAR SERVICIO GPS
+    // ==========================================
+
+    private void iniciarServicioCaptura() {
+
+        if (!tienePermisoUbicacion()) {
+
+            Toast.makeText(
+                    this,
+                    "Primero debes conceder el permiso de ubicación",
+                    Toast.LENGTH_LONG
+            ).show();
+
+            return;
+        }
+
+        String nombre = etNombreRecorrido.getText()
+                .toString()
+                .trim();
+
+        Intent servicio = new Intent(
+                this,
+                CapturaService.class
+        );
+
+        servicio.putExtra(
+                CapturaService.EXTRA_USUARIO,
+                usuario
+        );
+
+        servicio.putExtra(
+                CapturaService.EXTRA_NOMBRE,
+                nombre
+        );
+
+        servicio.putExtra(
+                CapturaService.EXTRA_PUNTOS_INICIALES,
+                puntosEnviadosActividad
+        );
+
+        ContextCompat.startForegroundService(
+                this,
+                servicio
+        );
+    }
+
+    private void detenerServicioCaptura() {
+
+        Intent servicio = new Intent(
+                this,
+                CapturaService.class
+        );
+
+        stopService(servicio);
+    }
+
+    // ==========================================
+    // INICIAR O REANUDAR CAPTURA
+    // ==========================================
+
     private void iniciarOReanudarCaptura() {
 
         if (estadoActual == EstadoCaptura.DETENIDO
@@ -629,6 +702,7 @@ public class TrayectoActivity extends AppCompatActivity {
                 etNombreRecorrido.setText(nombre);
             }
 
+            // Reiniciar datos de un nuevo trayecto
             puntosMapa.clear();
             listaCoordenadasDTO.clear();
 
@@ -638,9 +712,11 @@ public class TrayectoActivity extends AppCompatActivity {
 
             distanciaTotalMetros = 0f;
             ultimaUbicacion = null;
+
             tiempoAcumuladoMs = 0L;
 
-            // NUEVO: preparar el ID para un trayecto nuevo
+            puntosEnviadosActividad = 0;
+
             trayectoId = -1;
 
             tvCronometro.setText("00:00:00");
@@ -656,12 +732,18 @@ public class TrayectoActivity extends AppCompatActivity {
         tiempoInicioMs = SystemClock.elapsedRealtime();
 
         handlerCronometro.removeCallbacks(runnableCronometro);
+
         handlerCronometro.post(runnableCronometro);
 
-        iniciarActualizacionesUbicacion();
+        // Iniciar servicio de captura
+        iniciarServicioCaptura();
 
         actualizarUIEstado();
     }
+
+    // ==========================================
+    // PAUSAR CAPTURA
+    // ==========================================
 
     private void pausarCaptura() {
 
@@ -676,7 +758,8 @@ public class TrayectoActivity extends AppCompatActivity {
 
         handlerCronometro.removeCallbacks(runnableCronometro);
 
-        detenerActualizacionesUbicacion();
+        // Detener servicio GPS
+        detenerServicioCaptura();
 
         ultimaUbicacion = null;
 
@@ -685,10 +768,15 @@ public class TrayectoActivity extends AppCompatActivity {
         actualizarUIEstado();
     }
 
+    // ==========================================
+    // FINALIZAR CAPTURA
+    // ==========================================
+
     private void finalizarCaptura() {
 
         if (estadoActual != EstadoCaptura.EN_CURSO
                 && estadoActual != EstadoCaptura.PAUSADO) {
+
             return;
         }
 
@@ -698,14 +786,14 @@ public class TrayectoActivity extends AppCompatActivity {
                     SystemClock.elapsedRealtime() - tiempoInicioMs;
         }
 
-        // NUEVO: actualizar el cronómetro con el tiempo final
         actualizarTextoCronometro(tiempoAcumuladoMs);
 
         estadoActual = EstadoCaptura.FINALIZADO;
 
         handlerCronometro.removeCallbacks(runnableCronometro);
 
-        detenerActualizacionesUbicacion();
+        // Detener servicio GPS
+        detenerServicioCaptura();
 
         etNombreRecorrido.setEnabled(true);
 
@@ -726,7 +814,7 @@ public class TrayectoActivity extends AppCompatActivity {
         trayectoFinal.setUsuario(usuario);
         trayectoFinal.setNombre(nombreFinal);
         trayectoFinal.setCreado_en(fechaCreacion);
-        trayectoFinal.setPuntos(listaCoordenadasDTO.size());
+        trayectoFinal.setPuntos(puntosEnviadosActividad);
 
         float distanciaKm = distanciaTotalMetros / 1000f;
 
@@ -745,14 +833,13 @@ public class TrayectoActivity extends AppCompatActivity {
                                 distanciaKm
                         ) + "\n"
                                 + "Tiempo: " + tiempoFormateado + "\n"
-                                + "Puntos GPS registrados: "
+                                + "Puntos GPS enviados: "
                                 + trayectoFinal.getPuntos()
                 )
                 .setPositiveButton(
                         "Guardar y salir",
                         (dialog, which) -> {
 
-                            // NUEVO: enviar resumen al servidor
                             guardarResumenEnServidor(
                                     nombreFinal,
                                     distanciaKm,
@@ -760,9 +847,96 @@ public class TrayectoActivity extends AppCompatActivity {
                             );
                         }
                 )
-                .setNegativeButton("Cerrar", null)
+                .setNegativeButton(
+                        "Cerrar",
+                        (dialog, which) -> {
+                            // El trayecto permanece finalizado.
+                        }
+                )
                 .show();
     }
+
+    // ==========================================
+    // GUARDAR RESUMEN EN MYSQL
+    // ==========================================
+
+    private void guardarResumenEnServidor(
+            String nombreTrayecto,
+            double distanciaKm,
+            String duracion
+    ) {
+
+        WebApiAdapter.getApiService()
+                .finalizarTrayecto(
+                        Math.max(trayectoId, 0),
+                        usuario,
+                        nombreTrayecto,
+                        distanciaKm,
+                        duracion
+                )
+                .enqueue(new Callback<FinalizarTrayectoResponse>() {
+
+                    @Override
+                    public void onResponse(
+                            @NonNull Call<FinalizarTrayectoResponse> call,
+                            @NonNull Response<FinalizarTrayectoResponse> response
+                    ) {
+
+                        if (response.isSuccessful()
+                                && response.body() != null
+                                && response.body().isGuardado()) {
+
+                            Toast.makeText(
+                                    TrayectoActivity.this,
+                                    "¡Trayecto guardado correctamente!",
+                                    Toast.LENGTH_LONG
+                            ).show();
+
+                            finish();
+
+                        } else {
+
+                            String mensaje =
+                                    "No se pudo guardar el resumen";
+
+                            if (response.body() != null) {
+                                mensaje = response.body().getMensaje();
+                            }
+
+                            Toast.makeText(
+                                    TrayectoActivity.this,
+                                    mensaje,
+                                    Toast.LENGTH_LONG
+                            ).show();
+
+                            Log.e("TrayectoWS", mensaje);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(
+                            @NonNull Call<FinalizarTrayectoResponse> call,
+                            @NonNull Throwable t
+                    ) {
+
+                        Toast.makeText(
+                                TrayectoActivity.this,
+                                "Error de conexión. El trayecto no se confirmó en el servidor.",
+                                Toast.LENGTH_LONG
+                        ).show();
+
+                        Log.e(
+                                "TrayectoWS",
+                                "Error al finalizar trayecto",
+                                t
+                        );
+                    }
+                });
+    }
+
+    // ==========================================
+    // ACTUALIZAR CRONÓMETRO
+    // ==========================================
 
     private void actualizarTextoCronometro(long milisegundos) {
 
@@ -782,6 +956,10 @@ public class TrayectoActivity extends AppCompatActivity {
                 )
         );
     }
+
+    // ==========================================
+    // ACTUALIZAR ESTADO DE LA INTERFAZ
+    // ==========================================
 
     private void actualizarUIEstado() {
 
@@ -833,73 +1011,5 @@ public class TrayectoActivity extends AppCompatActivity {
 
                 break;
         }
-    }
-
-    @SuppressLint("MissingPermission")
-    private void iniciarActualizacionesUbicacion() {
-
-        fusedLocationClient.getCurrentLocation(
-                Priority.PRIORITY_HIGH_ACCURACY,
-                null
-        ).addOnSuccessListener(location -> {
-
-            if (location != null
-                    && estadoActual == EstadoCaptura.EN_CURSO) {
-
-                procesarNuevaUbicacion(location);
-            }
-        });
-
-        LocationRequest request =
-                new LocationRequest.Builder(
-                        Priority.PRIORITY_HIGH_ACCURACY,
-                        2000
-                )
-                        .setMinUpdateIntervalMillis(1000)
-                        .build();
-
-        fusedLocationClient.requestLocationUpdates(
-                request,
-                locationCallback,
-                Looper.getMainLooper()
-        );
-    }
-
-    private void detenerActualizacionesUbicacion() {
-
-        if (fusedLocationClient != null
-                && locationCallback != null) {
-
-            fusedLocationClient.removeLocationUpdates(
-                    locationCallback
-            );
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-
-        if (mapView != null) {
-            mapView.onResume();
-        }
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-
-        if (mapView != null) {
-            mapView.onPause();
-        }
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-
-        detenerActualizacionesUbicacion();
-
-        handlerCronometro.removeCallbacks(runnableCronometro);
     }
 }
